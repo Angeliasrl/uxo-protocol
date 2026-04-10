@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://angeliasrl.github.io/uxo-protocol/schema/uxo.schema.json",
+  "title": "UXO Protocol Object",
+  "description": "Schema for UXO (Situated Activation) protocol objects — single-life machines that activate when a spatio-temporal condition becomes true.",
+  "type": "object",
+  "required": ["uxo_id", "version", "emitter", "act", "condition", "lifecycle"],
+  "properties": {
+    "uxo_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for this UXO instance."
+    },
+    "version": {
+      "type": "string",
+      "const": "1.1",
+      "description": "UXO Protocol version."
+    },
+    "emitter": {
+      "type": "object",
+      "description": "Entity that emitted the UXO.",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the emitting entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable name of the emitter."
+        },
+        "public_key": {
+          "type": "string",
+          "description": "Ed25519 public key of the emitter, base64-encoded."
+        }
+      }
+    },
+    "act": {
+      "type": "object",
+      "description": "The act that the UXO will perform upon activation.",
+      "required": ["type", "payload"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Identifier for the act type (e.g., CERTIFIED_DELIVERY, SIGNED_ATTESTATION)."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Act-specific data. Structure depends on act type.",
+          "additionalProperties": true
+        },
+        "endpoint": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional endpoint to invoke upon activation."
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "description": "The situated condition that must become true for activation.",
+      "required": ["time_window"],
+      "properties": {
+        "time_window": {
+          "type": "object",
+          "description": "Temporal bounds for activation.",
+          "required": ["start", "end"],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Earliest moment the condition can become true (ISO 8601)."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Latest moment the condition can become true. After this, the UXO expires (ISO 8601)."
+            }
+          }
+        },
+        "geo": {
+          "type": "object",
+          "description": "Spatial constraint for activation.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["point", "polygon", "circle"],
+              "description": "Geometry type for the activation zone."
+            },
+            "coordinates": {
+              "description": "GeoJSON-compatible coordinates. Point: [lon, lat]. Polygon: array of [lon, lat] rings. Circle: [lon, lat] center.",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": { "type": "number" },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Point coordinates [longitude, latitude]."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": { "type": "number" },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "description": "Polygon rings as arrays of [longitude, latitude] pairs."
+                }
+              ]
+            },
+            "radius_m": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Radius in meters (only for type 'circle')."
+            }
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "description": "Additional constraints that must be satisfied for activation.",
+          "items": {
+            "type": "object",
+            "required": ["key", "operator", "value"],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Constraint parameter name (e.g., 'speed_kmh', 'stationary_seconds')."
+              },
+              "operator": {
+                "type": "string",
+                "enum": ["eq", "neq", "gt", "gte", "lt", "lte"],
+                "description": "Comparison operator."
+              },
+              "value": {
+                "description": "Expected value for comparison.",
+                "oneOf": [
+                  { "type": "number" },
+                  { "type": "string" },
+                  { "type": "boolean" }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "description": "Current lifecycle state of the UXO.",
+      "required": ["state"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["ARMED", "TRIGGERED", "SPENT", "EXPIRED", "REJECTED"],
+          "description": "Current state of the UXO in its lifecycle."
+        },
+        "emitted_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the UXO was emitted (ISO 8601)."
+        },
+        "activated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when ACTIVATE occurred (ISO 8601)."
+        },
+        "consumed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when CONSUME occurred (ISO 8601)."
+        },
+        "expired_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when EXPIRE occurred (ISO 8601)."
+        },
+        "rejected_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when REJECT occurred (ISO 8601)."
+        },
+        "rejection_reason": {
+          "type": "string",
+          "description": "Reason for rejection, if state is REJECTED."
+        }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "description": "Cryptographic proof chain (SIGILLO layer).",
+      "properties": {
+        "signature": {
+          "type": "string",
+          "description": "Ed25519 signature of the UXO payload, base64-encoded."
+        },
+        "tsa_token": {
+          "type": "string",
+          "description": "TSA RFC 3161 timestamp token, base64-encoded."
+        },
+        "payload_hash": {
+          "type": "string",
+          "description": "SHA-256 hash of the act payload."
+        },
+        "chain": {
+          "type": "array",
+          "description": "Ordered chain of proof elements for each lifecycle transition.",
+          "items": {
+            "type": "object",
+            "required": ["event", "timestamp", "hash"],
+            "properties": {
+              "event": {
+                "type": "string",
+                "enum": ["EMIT", "ACTIVATE", "CONSUME", "EXPIRE", "REJECT"],
+                "description": "Lifecycle event."
+              },
+              "timestamp": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Certified timestamp of the event."
+              },
+              "hash": {
+                "type": "string",
+                "description": "SHA-256 hash linking this event to the previous one."
+              },
+              "signature": {
+                "type": "string",
+                "description": "Ed25519 signature of this event."
+              },
+              "geo_evidence": {
+                "type": "object",
+                "description": "GPS coordinates at the moment of the event.",
+                "properties": {
+                  "lat": { "type": "number" },
+                  "lon": { "type": "number" },
+                  "accuracy_m": { "type": "number" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "description": "Optional metadata.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Human-readable label for this UXO."
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Classification tags."
+        },
+        "created_by": {
+          "type": "string",
+          "description": "System or agent that created this UXO."
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
