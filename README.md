@@ -85,6 +85,22 @@ UXO Protocol is currently implemented in real operational environments, with SIG
 
 It also exists as a self-contained HTML document, operational offline, that carries the machine directly on the executing device.
 
+## Production Deployment — NEXUM Multi-Agent System
+
+UXO Protocol is implemented in production in the **NEXUM multi-agent orchestration system** (Cloudflare Workers + D1).
+
+Each critical inter-domain action requires a single-use certified delegation token before execution:
+
+1. A authorized agent (Garante) emits an ARMED token for a validated intent
+2. No second token can be emitted while one is ARMED — replay attacks are structurally impossible
+3. The consuming agent transitions the token ARMED → SPENT and the intent → authorized atomically
+4. A second consume attempt is rejected — the token no longer exists as an active entity
+5. The full audit trail (who emitted, who consumed, when) is permanently recorded in D1
+
+This resolves the **meaningful human control** requirement of EU AI Act Art. 9 for high-risk autonomous systems: no irreversible inter-agent action can proceed without a certified, non-replayable delegation.
+
+**Live since: April 10, 2026.**
+
 ## Author
 
 **Francesco Riva** — ANGELIA srl SB | francesco.riva@angelia.cloud
